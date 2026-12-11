@@ -1,6 +1,24 @@
 Changelog
 =========
 
+2.4.7.dev1+perfact.13
+---------------------
+
+New method query_batches on the connection (and the underlying DB object),
+which executes a single query with a server-side cursor and returns the column
+description together with an iterator over batches of rows. This allows
+processing very large results without holding all rows in memory. It is
+callable from restricted code with the "Use Database Methods" permission, and
+intentionally has no docstring so it cannot be published through the URL.
+The iterator always yields at least one batch (empty if there are no rows) and
+can be looped over in restricted code. The connection must not use autocommit.
+Like Z SQL Methods do in the patched Shared.DC.ZRDB.DA of perfact-dbutils-zope4,
+it terminates with "Connection closed by client" if the client has disconnected
+(REQUEST.check_client_disconnected(), see perfact-dbutils-zope4), before the
+query and before each further batch, and puts the request URL as a comment in
+front of the SQL.
+
+
 2.4.7.dev1+perfact.12
 ---------------------
 
