@@ -1,6 +1,6 @@
 line-length = 79
 # Oldest Python that is still supported by the Zope versions in use
-target-version = "py38"
+target-version = "py310"
 
 [lint]
 select = [
