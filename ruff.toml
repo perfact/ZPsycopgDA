@@ -13,9 +13,3 @@ select = [
     "UP",  # pyupgrade, finds leftovers of Python 2 and old Python 3 idioms
     "B",   # bugbear
 ]
-ignore = [
-    "UP031",  # percent formatting is valid Python 3, not worth the churn
-]
-
-[format]
-quote-style = "single"

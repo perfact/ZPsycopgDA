@@ -12,8 +12,8 @@
 # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 # License for more details.
 
-__doc__ = 'ZPsycopg Database Adapter Registration.'
-__version__ = '2.4.7.dev1+perfact.12'
+__doc__ = "ZPsycopg Database Adapter Registration."
+__version__ = "2.4.7.dev1+perfact.12"
 
 from . import DA
 
@@ -21,10 +21,10 @@ from . import DA
 def initialize(context):
     context.registerClass(
         DA.Connection,
-        permission='Add Z Psycopg 2 Database Connections',
+        permission="Add Z Psycopg 2 Database Connections",
         constructors=(
             DA.manage_addZPsycopgConnectionForm,
             DA.manage_addZPsycopgConnection,
         ),
-        icon='icons/DBAdapterFolder_icon.gif',
+        icon="icons/DBAdapterFolder_icon.gif",
     )
