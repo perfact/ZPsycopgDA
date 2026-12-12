@@ -6,3 +6,4 @@ ZPsycopgDA.egg-info/
 *~
 
 *.egg-info
+.tox/

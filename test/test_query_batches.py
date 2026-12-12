@@ -7,7 +7,7 @@ from Products.ZPsycopgDA.DA import Connection
 from Products.ZPsycopgDA.db import DB
 
 import testconfig
-from testutils import unittest
+import unittest
 
 
 class QueryBatchesTests(unittest.TestCase):
@@ -239,10 +239,6 @@ class QueryBatchesTests(unittest.TestCase):
     def test_not_publishable(self):
         # Objects without docstring are not published by ZPublisher
         self.assertFalse(Connection.query_batches.__doc__)
-
-
-def test_suite():
-    return unittest.TestLoader().loadTestsFromName(__name__)
 
 
 if __name__ == "__main__":

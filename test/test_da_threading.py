@@ -11,7 +11,7 @@ import threading
 
 import testconfig
 
-from testutils import unittest
+import unittest
 
 class DaThreadingTests(unittest.TestCase):
     def test_threading(self):
@@ -44,12 +44,9 @@ class DaThreadingTests(unittest.TestCase):
             t1.join()
             t2.join()
 
-            self.assert_(not failures, failures)
+            self.assertTrue(not failures, failures)
         finally:
             conn1.close()
-
-def test_suite():
-    return unittest.TestLoader().loadTestsFromName(__name__)
 
 if __name__ == "__main__":
     unittest.main()

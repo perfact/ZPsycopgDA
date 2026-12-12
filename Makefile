@@ -1,4 +1,5 @@
 .PHONY : check
 
+# Needs tox and the PostgreSQL server binaries, see tox.ini and test/conftest.py
 check:
-	PYTHONPATH=`pwd`/test:$$PYTHONPATH zopectl run test/__init__.py
+	tox

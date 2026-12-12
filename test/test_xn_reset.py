@@ -5,7 +5,7 @@
 from Products.ZPsycopgDA.db import DB
 
 import testconfig
-from testutils import unittest
+import unittest
 
 class TransactionResetTests(unittest.TestCase):
     def test_issue_142(self):
@@ -20,14 +20,10 @@ class TransactionResetTests(unittest.TestCase):
             cur2.close()
             cur3 = conn.getcursor()
             cur3.execute("select * from test142")
-            self.assertEquals(cur3.fetchone(), (1,))
+            self.assertEqual(cur3.fetchone(), (1,))
             cur3.close()
         finally:
             conn.close()
-
-
-def test_suite():
-    return unittest.TestLoader().loadTestsFromName(__name__)
 
 if __name__ == "__main__":
     unittest.main()
