@@ -301,15 +301,13 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         res = []
         conn = self._v_database_connection
         for d in conn.tables(rdb=0):
-            with contextlib.suppress(KeyError):
-                name = d['TABLE_NAME']
-                b = TableBrowser()
-                b.__name__ = name
-                b._d = d
-                b._c = conn
-                with contextlib.suppress(KeyError):
-                    b.icon = table_icons[d['TABLE_TYPE']]
-                res.append(b)
+            b = TableBrowser()
+            b.__name__ = d['TABLE_NAME']
+            b._d = d
+            b._c = conn
+            if d['TABLE_TYPE'] in table_icons:
+                b.icon = table_icons[d['TABLE_TYPE']]
+            res.append(b)
         return res
 
 
