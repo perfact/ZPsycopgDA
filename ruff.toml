@@ -1,8 +1,6 @@
 line-length = 79
 # Oldest Python that is still supported by the Zope versions in use
 target-version = "py38"
-# Legacy Zope 3 adapter (zope.rdb), not part of the released package
-extend-exclude = ["psycopg2da"]
 
 [lint]
 select = [
