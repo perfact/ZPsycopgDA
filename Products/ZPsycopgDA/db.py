@@ -12,52 +12,47 @@
 # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 # License for more details.
 
-# Import modules needed by _psycopg to allow tools like py2exe to do
-# their work without bothering about the module dependencies.
-
-from Shared.DC.ZRDB.TM import TM
-from Shared.DC.ZRDB import dbi_db
-
-import psycopg2
-from psycopg2.extensions import INTEGER, LONGINTEGER, BOOLEAN, DATE, TIME
-from psycopg2.extensions import register_type
-from psycopg2 import NUMBER, STRING, ROWID, DATETIME
-from psycopg2.pool import AbstractConnectionPool, ThreadedConnectionPool
-
 import threading
 import uuid
-
-try:
-    from Zope2.App.startup import RetryError, RetryDelayError
-except ImportError:
-    # Fallback declarations for graceful degradation,
-    # Zope will not retry as intended!
-    try:
-        from Zope2.App.startup import ConflictError
-    except ImportError:
-        # With Zope4, this changed
-        from ZODB.POSException import ConflictError
-    RetryError = ConflictError
-    RetryDelayError = ConflictError
-
 from logging import getLogger
+
+import psycopg2
+from psycopg2 import DATETIME, NUMBER, ROWID, STRING, sql
+from psycopg2.extensions import (
+    BOOLEAN,
+    DATE,
+    INTEGER,
+    LONGINTEGER,
+    TIME,
+    register_type,
+)
+from psycopg2.pool import AbstractConnectionPool, ThreadedConnectionPool
+from Shared.DC.ZRDB import dbi_db
+from Shared.DC.ZRDB.TM import TM
+from ZODB.POSException import ConflictError
+
+# Zope retries a request that fails with a ConflictError
+RetryError = ConflictError
+RetryDelayError = ConflictError
+
 LOG = getLogger('ZPsycopgDA.db')
 
 
 def get_thread_id():
-    '''Global function to retrieve the current thread id.'''
+    """Global function to retrieve the current thread id."""
     return threading.get_ident()
 
 
 class BatchIterator:
-    '''Iterator over the batches of rows returned by DB.query_batches.
+    """Iterator over the batches of rows returned by DB.query_batches.
 
     Restricted code (Python Scripts) validates every item of an iterator it
     loops over against the iterator itself. A plain generator has no security
     information, so the batches would be rejected. The batches are plain
     lists of rows, like the data of a query result, which restricted code may
     access as well.
-    '''
+    """
+
     __allow_access_to_unprotected_subobjects__ = 1
 
     def __init__(self, batches):
@@ -74,20 +69,23 @@ class BatchIterator:
 
 
 class CustomConnectionPool(ThreadedConnectionPool):
-
     def _connect(self, key=None):
         """Patched version of AbstractConnectionPool._connect(), which adds
         isolation levels, read-only mode, and encoding settings."""
         # Only use the 'dsn' keyword argument
-        LOG.debug("Making a new connection to PostgreSQL "
-                  "for pool %s, key %s" % (repr(self), repr(key)))
+        LOG.debug(
+            'Making a new connection to PostgreSQL '
+            f'for pool {repr(self)}, key {repr(key)}'
+        )
         args = self._kwargs
         conn = psycopg2.connect(dsn=args['dsn'])
 
         # Patch JJ 2016-05-05: This is the moment to set the correct
         # transaction isolation level, encoding, and types.
-        conn.set_session(isolation_level=int(args['tilevel']),
-                         readonly=bool(args['readonlymode']))
+        conn.set_session(
+            isolation_level=int(args['tilevel']),
+            readonly=bool(args['readonlymode']),
+        )
         if 'encoding' in args:
             conn.set_client_encoding(args['encoding'])
         if 'typecasts' in args:
@@ -114,7 +112,8 @@ class CustomConnectionPool(ThreadedConnectionPool):
         stored_minconn = self.minconn
         self.minconn = 10  # magic number: number of connections to keep
         retval = AbstractConnectionPool._putconn(
-            self, conn=conn, key=key, close=close)
+            self, conn=conn, key=key, close=close
+        )
         self.minconn = stored_minconn
         return retval
 
@@ -123,17 +122,24 @@ class CustomConnectionPool(ThreadedConnectionPool):
 
 
 class DB(TM, dbi_db.DB):
-
     _p_oid = _p_changed = _registered = None
 
-    def __init__(self, dsn, tilevel, typecasts, enc='utf-8',
-                 autocommit=False, readonlymode=False, physical_path='',
-                 use_tpc=False):
+    def __init__(
+        self,
+        dsn,
+        tilevel,
+        typecasts,
+        enc='utf-8',
+        autocommit=False,
+        readonlymode=False,
+        physical_path='',
+        use_tpc=False,
+    ):
         self.dsn = dsn
         self.tilevel = tilevel
         self.typecasts = typecasts
-        if enc is None or enc == "":
-            self.encoding = "utf-8"
+        if enc is None or enc == '':
+            self.encoding = 'utf-8'
         else:
             self.encoding = enc
         self.failures = 0
@@ -161,9 +167,13 @@ class DB(TM, dbi_db.DB):
 
         self.pool = CustomConnectionPool(
             # 100 = sufficiently high magic number > max number of threads
-            minconn=0, maxconn=100,
-            dsn=self.dsn, tilevel=self.tilevel, typecasts=self.typecasts,
-            readonlymode=self.readonlymode)
+            minconn=0,
+            maxconn=100,
+            dsn=self.dsn,
+            tilevel=self.tilevel,
+            typecasts=self.typecasts,
+            readonlymode=self.readonlymode,
+        )
 
     def getconn(self, init=True):
         conn = self.pool.getconn()
@@ -198,7 +208,7 @@ class DB(TM, dbi_db.DB):
     # - implement commit() to perform the first phase (tpc_prepare())
     # - implement _finish() to perform the second phase (tpc_commit())
     def xid(self):
-        '''generate a valid transaction ID for two-phase commit.'''
+        """generate a valid transaction ID for two-phase commit."""
         conn = self.getconn(False)
         xid = conn.xid(1, str(get_thread_id()), self.physical_path)
         return xid
@@ -271,25 +281,34 @@ class DB(TM, dbi_db.DB):
     def make_mappings(self):
         """Generate the mappings used later by self.convert_description()."""
         self.type_mappings = {}
-        for t, s in [(INTEGER, 'i'), (LONGINTEGER, 'i'), (NUMBER, 'n'),
-                     (BOOLEAN, 'n'), (ROWID, 'i'),
-                     (DATETIME, 'd'), (DATE, 'd'), (TIME, 'd')]:
+        for t, s in [
+            (INTEGER, 'i'),
+            (LONGINTEGER, 'i'),
+            (NUMBER, 'n'),
+            (BOOLEAN, 'n'),
+            (ROWID, 'i'),
+            (DATETIME, 'd'),
+            (DATE, 'd'),
+            (TIME, 'd'),
+        ]:
             for v in t.values:
                 self.type_mappings[v] = (t, s)
 
     def convert_description(self, desc, use_psycopg_types=False):
         """Convert DBAPI-2.0 description field to Zope format."""
         items = []
-        for name, typ, width, ds, p, scale, null_ok in desc:
+        for name, typ, width, _ds, p, scale, null_ok in desc:
             m = self.type_mappings.get(typ, (STRING, 's'))
-            items.append({
-                'name': name,
-                'type': use_psycopg_types and m[0] or m[1],
-                'width': width,
-                'precision': p,
-                'scale': scale,
-                'null': null_ok,
-            })
+            items.append(
+                {
+                    'name': name,
+                    'type': use_psycopg_types and m[0] or m[1],
+                    'width': width,
+                    'precision': p,
+                    'scale': scale,
+                    'null': null_ok,
+                }
+            )
         return items
 
     # tables and rows
@@ -302,10 +321,11 @@ class DB(TM, dbi_db.DB):
             "  FROM pg_tables t WHERE tableowner <> 'postgres' "
             "UNION SELECT v.viewname AS NAME, 'VIEW' AS TYPE "
             "  FROM pg_views v WHERE viewowner <> 'postgres' "
-            "UNION SELECT t.tablename AS NAME, 'SYSTEM_TABLE\' AS TYPE "
+            "UNION SELECT t.tablename AS NAME, 'SYSTEM_TABLE' AS TYPE "
             "  FROM pg_tables t WHERE tableowner = 'postgres' "
             "UNION SELECT v.viewname AS NAME, 'SYSTEM_TABLE' AS TYPE "
-            "FROM pg_views v WHERE viewowner = 'postgres'")
+            "FROM pg_views v WHERE viewowner = 'postgres'"
+        )
         res = []
         for name, typ in c.fetchall():
             if typ in _care:
@@ -317,7 +337,11 @@ class DB(TM, dbi_db.DB):
         self._register()
         c = self.getcursor()
         try:
-            c.execute('SELECT * FROM "%s" WHERE 1=0' % table_name)
+            c.execute(
+                sql.SQL('SELECT * FROM {} WHERE 1=0').format(
+                    sql.Identifier(table_name)
+                )
+            )
         except Exception:
             return ()
         self.putconn()
@@ -325,14 +349,14 @@ class DB(TM, dbi_db.DB):
 
     @staticmethod
     def split_error(error):
-        '''
+        """
         Split error in name and value for inspection
-        '''
+        """
         return (error.__class__.__name__, repr(error))
 
     @staticmethod
     def is_connection_error(error):
-        '''
+        """
         Errors that only affect our connection and where an immediate retry
         should work.
         AdminShutdown sounds bad, but it might only be our connection that is
@@ -340,44 +364,44 @@ class DB(TM, dbi_db.DB):
         acutually something serious, in which case we will get something like
         'the database is shutting down'. If it is only our connection, a simple
         reconnect will work.
-        '''
+        """
         (name, value) = DB.split_error(error)
         return name in (
             'AdminShutdown',
             'OperationalError',
-            'InterfaceError'
+            'InterfaceError',
         ) and (
-            'SSL SYSCALL error' in value or
-            'server closed the connection' in value or
-            'terminating connection due to administrator command' in value or
-            'connection already closed' in value
+            'SSL SYSCALL error' in value
+            or 'server closed the connection' in value
+            or 'terminating connection due to administrator command' in value
+            or 'connection already closed' in value
         )
 
     @staticmethod
     def is_server_error(error):
-        '''
+        """
         Errors that indicate that the database encounters problems. Retry only
         after a few seconds.
-        '''
+        """
         (name, value) = DB.split_error(error)
         return (
-            name == 'OperationalError' and (
-                'could not connect to server' in value or
-                'the database system is shutting down' in value or
-                'the database system is starting up' in value or
-                'SSL connection has been closed unexpectedly' in value
+            name == 'OperationalError'
+            and (
+                'could not connect to server' in value
+                or 'the database system is shutting down' in value
+                or 'the database system is starting up' in value
+                or 'SSL connection has been closed unexpectedly' in value
             )
         ) or (
-            name == 'NotSupportedError' and (
-                'cannot set transaction read-write mode' in value
-            )
+            name == 'NotSupportedError'
+            and ('cannot set transaction read-write mode' in value)
         )
 
     @staticmethod
     def is_serialization_error(error):
-        '''
+        """
         Original retry eror in case of serialization failures.
-        '''
+        """
         (name, value) = DB.split_error(error)
         return (
             name in ('TransactionRollbackError', 'SerializationFailure')
@@ -386,19 +410,19 @@ class DB(TM, dbi_db.DB):
 
     @staticmethod
     def is_spurious_collision_error(error):
-        '''
+        """
         Detect whether the error condition is spurious or transitional and
         should therefore be retried without delay.
 
         So far, only Deadlock errors fall in this category.
-        '''
+        """
         (name, value) = DB.split_error(error)
         if name == 'DeadlockDetected':
             return True
         return False
 
     def handle_retry(self, error):
-        '''Find out if an error deserves a retry.'''
+        """Find out if an error deserves a retry."""
         if self.is_serialization_error(error):
             raise RetryError from error
 
@@ -410,9 +434,7 @@ class DB(TM, dbi_db.DB):
 
         if connection_error or server_error:
             name, value = self.split_error(error)
-            LOG.exception(
-                "Error on connection. Closing. ({}, {})".format(name, value)
-            )
+            LOG.exception(f'Error on connection. Closing. ({name}, {value})')
             self.getconn().close()
 
         if connection_error:
@@ -423,10 +445,10 @@ class DB(TM, dbi_db.DB):
     # query execution
     def query(self, query_string, max_rows=None, query_data=None):
         self._register()
-        self.calls = self.calls+1
+        self.calls = self.calls + 1
 
         error = None
-        for retry in range(2):
+        for _retry in range(2):
             try:
                 return self.query_inner(query_string, max_rows, query_data)
             except Exception as err:
@@ -434,11 +456,12 @@ class DB(TM, dbi_db.DB):
                 conn = self.getconn()
                 # First query in transaction yields a connection error - try to
                 # simply reconnect
-                if ((conn not in self.in_transaction)
-                        and self.is_connection_error(err)):
+                if (
+                    conn not in self.in_transaction
+                ) and self.is_connection_error(err):
                     LOG.warning(
-                        "Connection error on first query in transaction, "
-                        "reconnecting."
+                        'Connection error on first query in transaction, '
+                        'reconnecting.'
                     )
                     self.putconn(close=True)
                     continue
@@ -449,8 +472,7 @@ class DB(TM, dbi_db.DB):
         self._abort()
 
         # Taint this transaction
-        LOG.warning('query() tainting: {} in {}'.format(
-            conn, self.tainted))
+        LOG.warning(f'query() tainting: {conn} in {self.tainted}')
         if conn not in self.tainted:
             self.tainted.append(conn)
         raise error
@@ -458,7 +480,7 @@ class DB(TM, dbi_db.DB):
     def query_inner(self, query_string, max_rows=None, query_data=None):
         conn = self.getconn()
         if conn in self.tainted:
-            raise ValueError("Query attempted on tainted transaction.")
+            raise ValueError('Query attempted on tainted transaction.')
 
         desc = ()
         res = []
@@ -481,7 +503,8 @@ class DB(TM, dbi_db.DB):
                 nselects += 1
                 if c.description != desc and nselects > 1:
                     raise psycopg2.ProgrammingError(
-                        'multiple selects in single query not allowed')
+                        'multiple selects in single query not allowed'
+                    )
                 if max_rows:
                     res = c.fetchmany(max_rows)
                     # JJ 2017-07-20: Danger ahead. We might
@@ -495,10 +518,11 @@ class DB(TM, dbi_db.DB):
                         except Exception:
                             overshoot_result = None
                         if overshoot_result:
-                            assert False, (
-                                "This query has returned more than "
-                                "max_rows results. Please raise "
-                                "max_rows or limit in SQL.")
+                            raise AssertionError(
+                                'This query has returned more than '
+                                'max_rows results. Please raise '
+                                'max_rows or limit in SQL.'
+                            )
 
                 else:
                     res = c.fetchall()
@@ -509,9 +533,10 @@ class DB(TM, dbi_db.DB):
         self.in_transaction.add(conn)
         return self.convert_description(desc), res
 
-    def query_batches(self, query_string, batch_size=1000, query_data=None,
-                      check=None):
-        '''Execute a single query using a server-side cursor, so that the
+    def query_batches(
+        self, query_string, batch_size=1000, query_data=None, check=None
+    ):
+        """Execute a single query using a server-side cursor, so that the
         result never has to be held in memory completely.
 
         Returns a tuple (items, batches). items is the description in the same
@@ -527,14 +552,14 @@ class DB(TM, dbi_db.DB):
         executed and before each further batch is fetched. It is meant to
         raise an exception to terminate, e.g. if the client has disconnected.
         The cursor is closed in that case.
-        '''
+        """
         if self.autocommit:
             raise ValueError(
-                "query_batches needs a connection without autocommit."
+                'query_batches needs a connection without autocommit.'
             )
         statements = [x for x in query_string.split('\0') if x]
         if len(statements) != 1:
-            raise ValueError("query_batches needs exactly one statement.")
+            raise ValueError('query_batches needs exactly one statement.')
 
         if check is not None:
             check()
@@ -543,7 +568,7 @@ class DB(TM, dbi_db.DB):
         self.calls = self.calls + 1
         conn = self.getconn()
         if conn in self.tainted:
-            raise ValueError("Query attempted on tainted transaction.")
+            raise ValueError('Query attempted on tainted transaction.')
 
         cursor = None
         try:
@@ -588,7 +613,7 @@ class DB(TM, dbi_db.DB):
 
     @staticmethod
     def _close_cursor(cursor):
-        '''Close a cursor, which may already be invalid after an abort.'''
+        """Close a cursor, which may already be invalid after an abort."""
         if cursor is None:
             return
         try:
@@ -597,9 +622,9 @@ class DB(TM, dbi_db.DB):
             pass
 
     def _query_failed(self, conn, error):
-        '''Common handling of an error during a query, see query().'''
+        """Common handling of an error during a query, see query()."""
         self.handle_retry(error)
         self._abort()
-        LOG.warning('query() tainting: {} in {}'.format(conn, self.tainted))
+        LOG.warning(f'query() tainting: {conn} in {self.tainted}')
         if conn not in self.tainted:
             self.tainted.append(conn)

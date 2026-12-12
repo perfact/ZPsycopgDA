@@ -1,42 +1,49 @@
+from pathlib import Path
+
 from setuptools import setup
 
+here = Path(__file__).parent
+
+
+def read(name):
+    return (here / name).read_text(encoding='utf-8')
+
+
 # Get the version number from the package
-f = open('Products/ZPsycopgDA/__init__.py')
-try:
-    for line in f:
-        if line.startswith('__version__'):
-            version = line.split()[-1].replace("'", "")
-            break
-    else:
-        raise ValueError('__version__ not found')
-finally:
-    f.close()
+for line in read('Products/ZPsycopgDA/__init__.py').splitlines():
+    if line.startswith('__version__'):
+        version = line.split()[-1].strip('\'"')
+        break
+else:
+    raise ValueError('__version__ not found')
 
 long_description = (
-    open('README.rst').read()
-    + '\n' +
-    'Contributors\n'
-    '============\n'
-    + '\n' +
-    open('CONTRIBUTORS.txt').read()
-    + '\n' +
-    open('CHANGES.txt').read()
+    read('README.rst')
+    + '\n'
+    + 'Contributors\n'
+    + '============\n'
+    + '\n'
+    + read('CONTRIBUTORS.txt')
+    + '\n'
+    + read('CHANGES.txt')
     + '\n'
 )
 
 setup(
     name='Products.ZPsycopgDA',
     version=version,
-    description="Zope bindings for psycopg2.",
+    description='Zope bindings for psycopg2.',
     long_description=long_description,
     # Get more strings from
-    # http://pypi.python.org/pypi?%3Aaction=list_classifiers
+    # https://pypi.org/classifiers/
     classifiers=[
-        "Development Status :: 5 - Production/Stable",
-        "Programming Language :: Python",
-        "Framework :: Zope2",
-        "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
-        "Topic :: Database",
+        'Development Status :: 5 - Production/Stable',
+        'Programming Language :: Python',
+        'Programming Language :: Python :: 3',
+        'Framework :: Zope',
+        'License :: OSI Approved :: '
+        'GNU Library or Lesser General Public License (LGPL)',
+        'Topic :: Database',
     ],
     keywords='',
     author='Federico Di Gregorio',
@@ -46,16 +53,10 @@ setup(
     packages=['Products.ZPsycopgDA'],
     namespace_packages=['Products'],
     package_dir={'': '.'},
-    package_data={
-        'Products.ZPsycopgDA': ['dtml/*', 'icons/*']
-    },
-    include_package_data = True,
+    package_data={'Products.ZPsycopgDA': ['dtml/*', 'icons/*']},
+    include_package_data=True,
     zip_safe=False,
     install_requires=[
         'setuptools',
-        # -*- Extra requirements: -*-
     ],
-    entry_points="""
-    # -*- Entry points: -*-
-    """,
 )

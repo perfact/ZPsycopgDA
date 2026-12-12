@@ -5,8 +5,8 @@ pg_ctl through pg_config or the PATH, or use --postgresql-exec) and creates a
 fresh database for every test. The tests read the connection string from
 testconfig.dsn, so it is set here.
 """
-import pytest
 
+import pytest
 import testconfig
 
 

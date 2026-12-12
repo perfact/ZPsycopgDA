@@ -5,13 +5,14 @@
 # done for first connection. When there are multiple threads running in
 # parallel, connections where used which had not been initialized correctly.
 
-from Products.ZPsycopgDA.DA import ZDATETIME
-from Products.ZPsycopgDA.db import DB
 import threading
+import unittest
 
 import testconfig
 
-import unittest
+from Products.ZPsycopgDA.DA import ZDATETIME
+from Products.ZPsycopgDA.db import DB
+
 
 class DaThreadingTests(unittest.TestCase):
     def test_threading(self):
@@ -27,10 +28,8 @@ class DaThreadingTests(unittest.TestCase):
 
         def assert_casts(conn, name):
             connection = conn.getcursor().connection
-            if (connection.string_types !=
-                    {1114: ZDATETIME, 1184: ZDATETIME}):
-                failures.append(
-                    '%s fail (%s)' % (name, connection.string_types))
+            if connection.string_types != {1114: ZDATETIME, 1184: ZDATETIME}:
+                failures.append(f'{name} fail ({connection.string_types})')
 
         def test_connect(name):
             assert_casts(conn1, name)
@@ -48,5 +47,6 @@ class DaThreadingTests(unittest.TestCase):
         finally:
             conn1.close()
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     unittest.main()
