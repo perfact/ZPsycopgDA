@@ -12,46 +12,35 @@
 # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 # License for more details.
 
-# Import modules needed by _psycopg to allow tools like py2exe to do
-# their work without bothering about the module dependencies.
-
-
-import time
 import re
+import time
 
 import Acquisition
+
+# import psycopg and functions/singletons needed for date/time conversions
+import psycopg2
+import psycopg2.extensions
 import Shared.DC.ZRDB.Connection
 from AccessControl import ClassSecurityInfo
 from AccessControl.class_init import InitializeClass
 from AccessControl.Permissions import use_database_methods
-
-# Python2 backward compatibility
-try:
-    from .db import DB
-except SyntaxError:
-    from db import DB
-
+from App.ImageFile import ImageFile
 from App.special_dtml import HTMLFile
-from ExtensionClass import Base
 from DateTime import DateTime
+from ExtensionClass import Base
+from psycopg2 import DATETIME, NUMBER, ROWID, STRING
+from psycopg2.extensions import (
+    BOOLEAN,
+    DATE,
+    FLOAT,
+    INTEGER,
+    INTERVAL,
+    TIME,
+    new_type,
+)
 
-# ImageFile is deprecated in Zope >= 2.9
-try:
-    from App.ImageFile import ImageFile
-except ImportError:
-    # Zope < 2.9.  If PIL's installed with a .pth file, we're probably
-    # hosed.
-    from ImageFile import ImageFile
+from .db import DB
 
-# import psycopg and functions/singletons needed for date/time conversions
-
-import psycopg2
-from psycopg2 import NUMBER, STRING, ROWID, DATETIME
-from psycopg2.extensions import INTEGER, FLOAT, BOOLEAN, DATE
-from psycopg2.extensions import TIME, INTERVAL
-from psycopg2.extensions import new_type
-
-import psycopg2.extensions
 DEFAULT_TILEVEL = psycopg2.extensions.ISOLATION_LEVEL_REPEATABLE_READ
 
 # add a new connection to a folder
@@ -60,33 +49,47 @@ manage_addZPsycopgConnectionForm = HTMLFile('dtml/add', globals())
 
 
 def manage_addZPsycopgConnection(
-        self, id, title, connection_string,
-        zdatetime=None, tilevel=DEFAULT_TILEVEL, encoding='', check=None,
-        autocommit=None, readonlymode=None, use_tpc=False,
-        datetime_str=None,
-        REQUEST=None):
+    self,
+    id,
+    title,
+    connection_string,
+    zdatetime=None,
+    tilevel=DEFAULT_TILEVEL,
+    encoding='',
+    check=None,
+    autocommit=None,
+    readonlymode=None,
+    use_tpc=False,
+    datetime_str=None,
+    REQUEST=None,
+):
     """Add a DB connection to a folder."""
-    self._setObject(id, Connection(
-        id=id,
-        title=title,
-        connection_string=connection_string,
-        zdatetime=zdatetime,
-        check=check,
-        tilevel=tilevel,
-        encoding=encoding,
-        autocommit=autocommit,
-        readonlymode=readonlymode,
-        use_tpc=use_tpc,
-        datetime_str=datetime_str,
-    ))
+    self._setObject(
+        id,
+        Connection(
+            id=id,
+            title=title,
+            connection_string=connection_string,
+            zdatetime=zdatetime,
+            check=check,
+            tilevel=tilevel,
+            encoding=encoding,
+            autocommit=autocommit,
+            readonlymode=readonlymode,
+            use_tpc=use_tpc,
+            datetime_str=datetime_str,
+        ),
+    )
     if REQUEST is not None:
         return self.manage_main(self, REQUEST)
 
 
 # the connection object
 
+
 class Connection(Shared.DC.ZRDB.Connection.Connection):
     """ZPsycopg Connection."""
+
     _isAnSQLConnection = 1
 
     id = 'Psycopg2_database_connection'
@@ -99,11 +102,19 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
     security = ClassSecurityInfo()
 
     def __init__(
-            self, id, title, connection_string,
-            zdatetime, check=None, tilevel=DEFAULT_TILEVEL,
-            encoding='UTF-8',
-            autocommit=False, readonlymode=False,
-            use_tpc=False, datetime_str=False):
+        self,
+        id,
+        title,
+        connection_string,
+        zdatetime,
+        check=None,
+        tilevel=DEFAULT_TILEVEL,
+        encoding='UTF-8',
+        autocommit=False,
+        readonlymode=False,
+        use_tpc=False,
+        datetime_str=False,
+    ):
         self.zdatetime = zdatetime
         self.id = str(id)
         self.edit(
@@ -139,7 +150,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
 
         def check():
             if callable(check_closed) and check_closed():
-                raise AssertionError("Connection closed by client")
+                raise AssertionError('Connection closed by client')
 
         url = request.get('URL') if request is not None else None
         if url:
@@ -149,15 +160,24 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             query_string = f'-- URL: {url}\n{query_string}'
 
         return self().query_batches(
-            query_string, batch_size, query_data, check=check)
+            query_string, batch_size, query_data, check=check
+        )
 
     # connection parameters editing
 
     def edit(
-            self, title, connection_string,
-            zdatetime, check=None, tilevel=DEFAULT_TILEVEL, encoding='UTF-8',
-            autocommit=False, readonlymode=False, use_tpc=False,
-            datetime_str=False):
+        self,
+        title,
+        connection_string,
+        zdatetime,
+        check=None,
+        tilevel=DEFAULT_TILEVEL,
+        encoding='UTF-8',
+        autocommit=False,
+        readonlymode=False,
+        use_tpc=False,
+        datetime_str=False,
+    ):
         self.title = title
         self.connection_string = connection_string
         self.zdatetime = zdatetime
@@ -174,14 +194,19 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
     manage_properties = HTMLFile('dtml/edit', globals())
 
     def manage_edit(
-            self, title, connection_string,
-            zdatetime=None, check=None, tilevel=DEFAULT_TILEVEL,
-            encoding='UTF-8',
-            autocommit=False,
-            readonlymode=False,
-            use_tpc=False,
-            datetime_str=False,
-            REQUEST=None):
+        self,
+        title,
+        connection_string,
+        zdatetime=None,
+        check=None,
+        tilevel=DEFAULT_TILEVEL,
+        encoding='UTF-8',
+        autocommit=False,
+        readonlymode=False,
+        use_tpc=False,
+        datetime_str=False,
+        REQUEST=None,
+    ):
         """Edit the DB connection."""
         self.edit(
             title=title,
@@ -196,13 +221,13 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             datetime_str=datetime_str,
         )
         if REQUEST is not None:
-            msg = "Connection edited."
+            msg = 'Connection edited.'
             return self.manage_main(self, REQUEST, manage_tabs_message=msg)
 
     def connect(self, s):
         try:
             self._v_database_connection.close()
-        except:
+        except Exception:
             pass
 
         # check psycopg version and raise exception if does not match
@@ -213,32 +238,31 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
 
         # Safety catch for migrations from systems without autocommit
         # or readonly feature:
-        try:
-            self.autocommit
-        except AttributeError:
+        if not hasattr(self, 'autocommit'):
             self.autocommit = False
-        try:
-            self.readonlymode
-        except AttributeError:
+        if not hasattr(self, 'readonlymode'):
             self.readonlymode = False
-
-        try:
-            self.use_tpc
-        except AttributeError:
+        if not hasattr(self, 'use_tpc'):
             self.use_tpc = False
 
         if len(self.getPhysicalPath()) == 1:
             # We do not have our physical path (yet)
             # But we need the path to uniquely identify the connection!
             # So, we raise a really ugly error here.
-            assert False, "No physical path available yet"
-        physical_path = ('/'.join(self.getPhysicalPath()))
+            raise AssertionError('No physical path available yet')
+        physical_path = '/'.join(self.getPhysicalPath())
 
         # TODO: let the psycopg exception propagate, or not?
         self._v_database_connection = dbf(
-            self.connection_string, self.tilevel, self.get_type_casts(),
-            self.encoding, self.autocommit, self.readonlymode, physical_path,
-            self.use_tpc)
+            self.connection_string,
+            self.tilevel,
+            self.get_type_casts(),
+            self.encoding,
+            self.autocommit,
+            self.readonlymode,
+            physical_path,
+            self.use_tpc,
+        )
         self._v_database_connection.open()
         self._v_connected = DateTime()
 
@@ -286,10 +310,10 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
                 b._c = conn
                 try:
                     b.icon = table_icons[d['TABLE_TYPE']]
-                except:
+                except Exception:
                     pass
                 res.append(b)
-            except:
+            except Exception:
                 pass
         return res
 
@@ -304,41 +328,64 @@ def check_psycopg_version(version):
     try:
         m = re.match(r'\d+\.\d+(\.\d+)?', version.split(' ')[0])
         tver = tuple(map(int, m.group().split('.')))
-    except:
-        raise ImportError("failed to parse psycopg version %s" % version)
+    except Exception:
+        raise ImportError(
+            'failed to parse psycopg version %s' % version
+        ) from None
 
     if tver < (2, 4):
-        raise ImportError("psycopg version %s is too old" % version)
+        raise ImportError('psycopg version %s is too old' % version)
 
     if tver in ((2, 4, 2), (2, 4, 3)):
-        raise ImportError("psycopg version %s is known to be buggy" % version)
+        raise ImportError('psycopg version %s is known to be buggy' % version)
 
 
 # database connection registration data
 
 classes = (Connection,)
 
-meta_types = ({'name': 'Z Psycopg 2 Database Connection',
-               'action': 'manage_addZPsycopgConnectionForm'},)
+meta_types = (
+    {
+        'name': 'Z Psycopg 2 Database Connection',
+        'action': 'manage_addZPsycopgConnectionForm',
+    },
+)
 
 folder_methods = {
     'manage_addZPsycopgConnection': manage_addZPsycopgConnection,
-    'manage_addZPsycopgConnectionForm': manage_addZPsycopgConnectionForm}
+    'manage_addZPsycopgConnectionForm': manage_addZPsycopgConnectionForm,
+}
 
 __ac_permissions__ = (
-    ('Add Z Psycopg Database Connections',
-     ('manage_addZPsycopgConnectionForm', 'manage_addZPsycopgConnection')),)
+    (
+        'Add Z Psycopg Database Connections',
+        ('manage_addZPsycopgConnectionForm', 'manage_addZPsycopgConnection'),
+    ),
+)
 
 # add icons
 
 misc_ = {'conn': ImageFile('icons/DBAdapterFolder_icon.gif', globals())}
 
-for icon in ('table', 'view', 'stable', 'what', 'field', 'text', 'bin',
-             'int', 'float', 'date', 'time', 'datetime'):
+for icon in (
+    'table',
+    'view',
+    'stable',
+    'what',
+    'field',
+    'text',
+    'bin',
+    'int',
+    'float',
+    'date',
+    'time',
+    'datetime',
+):
     misc_[icon] = ImageFile('icons/%s.gif' % icon, globals())
 
 
 # zope-specific psycopg typecasters
+
 
 # convert an ISO timestamp string from postgres to a Zope DateTime object
 def _cast_DateTime(iso, curs):
@@ -367,9 +414,12 @@ def _cast_Time(iso, curs):
             return iso
         else:
             return DateTime(
-                time.strftime('%Y-%m-%d %H:%M:%S',
-                              time.localtime(time.time())[:3] +
-                              time.strptime(iso[:8], "%H:%M:%S")[3:]))
+                time.strftime(
+                    '%Y-%m-%d %H:%M:%S',
+                    time.localtime(time.time())[:3]
+                    + time.strptime(iso[:8], '%H:%M:%S')[3:],
+                )
+            )
 
 
 # NOTE: we don't cast intervals anymore because they are passed
@@ -377,21 +427,24 @@ def _cast_Time(iso, curs):
 def _cast_Interval(iso, curs):
     return iso
 
+
 def _cast_Str(iso, curs):
     return iso
 
-ZDATETIME = new_type((1184, 1114), "ZDATETIME", _cast_DateTime)
-ZINTERVAL = new_type((1186,), "ZINTERVAL", _cast_Interval)
-ZDATE = new_type((1082,), "ZDATE", _cast_Date)
-ZTIME = new_type((1083, 1266), "ZTIME", _cast_Time)
 
-STRDATETIME = new_type((1184, 1114), "STRDATETIME", _cast_Str)
-STRINTERVAL = new_type((1186,), "ZINTERVAL", _cast_Str)
-STRDATE = new_type((1082,), "STRDATE", _cast_Str)
-STRTIME = new_type((1083, 1266), "STRTIME", _cast_Str)
+ZDATETIME = new_type((1184, 1114), 'ZDATETIME', _cast_DateTime)
+ZINTERVAL = new_type((1186,), 'ZINTERVAL', _cast_Interval)
+ZDATE = new_type((1082,), 'ZDATE', _cast_Date)
+ZTIME = new_type((1083, 1266), 'ZTIME', _cast_Time)
+
+STRDATETIME = new_type((1184, 1114), 'STRDATETIME', _cast_Str)
+STRINTERVAL = new_type((1186,), 'ZINTERVAL', _cast_Str)
+STRDATE = new_type((1082,), 'STRDATE', _cast_Str)
+STRTIME = new_type((1083, 1266), 'STRTIME', _cast_Str)
 
 
 # table browsing helpers
+
 
 class TableBrowserCollection(Acquisition.Implicit):
     pass
@@ -402,7 +455,7 @@ class Browser(Base):
         try:
             return self._d[name]
         except KeyError:
-            raise AttributeError(name)
+            raise AttributeError(name) from None
 
 
 class values:
@@ -447,7 +500,7 @@ class TableBrowser(Browser, Acquisition.Implicit):
         return self._d['TABLE_NAME']
 
     def tpURL(self):
-        return "Table/%s" % self._d['TABLE_NAME']
+        return 'Table/%s' % self._d['TABLE_NAME']
 
     def Name(self):
         return self._d['TABLE_NAME']
@@ -481,46 +534,51 @@ class TableBrowser(Browser, Acquisition.Implicit):
             n = c['Name']
             names.append(n)
             if s == 'Argument':
-                values.append("<dtml-sqlvar %s type=%s>'" %
-                              (n, self.vartype(t)))
+                values.append(
+                    "<dtml-sqlvar %s type=%s>'" % (n, self.vartype(t))
+                )
                 a = '%s%s' % (n, self.vartype(t).title())
                 if d:
-                    a = "%s=%s" % (a, d)
+                    a = '%s=%s' % (a, d)
                 args.append(a)
             elif s == 'Property':
-                values.append("<dtml-sqlvar %s type=%s>'" %
-                              (n, self.vartype(t)))
+                values.append(
+                    "<dtml-sqlvar %s type=%s>'" % (n, self.vartype(t))
+                )
             else:
-                if isinstance(t, (type(''), type(u''))):
-                    if d.find("\'") >= 0:
-                        d = "''".join(d.split("\'"))
+                if isinstance(t, str):
+                    if d.find("'") >= 0:
+                        d = "''".join(d.split("'"))
                     values.append("'%s'" % d)
                 elif d:
                     values.append(str(d))
                 else:
                     raise ValueError(
-                        'no default was given for <em>%s</em>' % n)
+                        'no default was given for <em>%s</em>' % n
+                    )
 
 
 class ColumnBrowser(Browser):
     icon = 'field'
 
     def check(self):
-        return ('\t<input type=checkbox name="%s.%s">' %
-                (self.TABLE_NAME, self._d['Name']))
+        return '\t<input type=checkbox name="%s.%s">' % (
+            self.TABLE_NAME,
+            self._d['Name'],
+        )
 
     def tpId(self):
         return self._d['Name']
 
     def tpURL(self):
-        return "Column/%s" % self._d['Name']
+        return 'Column/%s' % self._d['Name']
 
     def Description(self):
         d = self._d
         if d['Scale']:
-            return " %(Type)s(%(Precision)s,%(Scale)s) %(Nullable)s" % d
+            return ' %(Type)s(%(Precision)s,%(Scale)s) %(Nullable)s' % d
         else:
-            return " %(Type)s(%(Precision)s) %(Nullable)s" % d
+            return ' %(Type)s(%(Precision)s) %(Nullable)s' % d
 
 
 table_icons = {
@@ -536,5 +594,5 @@ field_icons = {
     INTEGER.name: 'int',
     FLOAT.name: 'float',
     BOOLEAN.name: 'bin',
-    ROWID.name: 'int'
+    ROWID.name: 'int',
 }

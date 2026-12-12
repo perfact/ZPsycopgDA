@@ -12,22 +12,19 @@
 # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 # License for more details.
 
-# Import modules needed by _psycopg to allow tools like py2exe to do
-# their work without bothering about the module dependencies.
-
-__doc__ = "ZPsycopg Database Adapter Registration."
+__doc__ = 'ZPsycopg Database Adapter Registration.'
 __version__ = '2.4.7.dev1+perfact.12'
 
-# Python2 backward compatibility
-try:
-    from . import DA
-except SyntaxError:
-    import DA
+from . import DA
+
 
 def initialize(context):
     context.registerClass(
         DA.Connection,
         permission='Add Z Psycopg 2 Database Connections',
-        constructors=(DA.manage_addZPsycopgConnectionForm,
-                      DA.manage_addZPsycopgConnection),
-        icon = 'icons/DBAdapterFolder_icon.gif')
+        constructors=(
+            DA.manage_addZPsycopgConnectionForm,
+            DA.manage_addZPsycopgConnection,
+        ),
+        icon='icons/DBAdapterFolder_icon.gif',
+    )

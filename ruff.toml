@@ -1,0 +1,21 @@
+line-length = 79
+# Oldest Python that is still supported by the Zope versions in use
+target-version = "py38"
+# Legacy Zope 3 adapter (zope.rdb), not part of the released package
+extend-exclude = ["psycopg2da"]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade, finds leftovers of Python 2 and old Python 3 idioms
+    "B",   # bugbear
+]
+ignore = [
+    "UP031",  # percent formatting is valid Python 3, not worth the churn
+]
+
+[format]
+quote-style = "single"
