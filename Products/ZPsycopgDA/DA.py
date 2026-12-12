@@ -130,14 +130,14 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         # Like for Z SQL Methods (which do this in Shared.DC.ZRDB.DA, patched
         # in perfact-dbutils-zope4), stop if the client has disconnected,
         # and make the URL visible in the SQL log.
+        check_closed = None
         request = getattr(self, 'REQUEST', None)
-
-        def check():
-            if request is None:
-                return
+        if request is not None:
             # Added to HTTPRequest by a patch in perfact-dbutils-zope4, asks
             # waitress if the client is still there
             check_closed = getattr(request, 'check_client_disconnected', None)
+
+        def check():
             if callable(check_closed) and check_closed():
                 raise AssertionError("Connection closed by client")
 
@@ -146,7 +146,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             url = str(url).replace('\r', ' ').replace('\n', ' ')
             if query_data:
                 url = url.replace('%', '%%')
-            query_string = '-- URL: {}\n{}'.format(url, query_string)
+            query_string = f'-- URL: {url}\n{query_string}'
 
         return self().query_batches(
             query_string, batch_size, query_data, check=check)
