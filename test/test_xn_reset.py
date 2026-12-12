@@ -15,13 +15,13 @@ class TransactionResetTests(unittest.TestCase):
         conn.open()
         try:
             cur1 = conn.getcursor()
-            cur1.execute("create table test142(id integer)")
+            cur1.execute('create table test142(id integer)')
             cur1.close()
             cur2 = conn.getcursor()
-            cur2.execute("insert into test142 values (1)")
+            cur2.execute('insert into test142 values (1)')
             cur2.close()
             cur3 = conn.getcursor()
-            cur3.execute("select * from test142")
+            cur3.execute('select * from test142')
             self.assertEqual(cur3.fetchone(), (1,))
             cur3.close()
         finally:
@@ -38,11 +38,11 @@ class ColumnsTests(unittest.TestCase):
             cur.execute('create table "odd""name"(id integer, txt text)')
             cur.close()
             cols = conn.columns('odd"name')
-            self.assertEqual([c["name"] for c in cols], ["id", "txt"])
+            self.assertEqual([c['name'] for c in cols], ['id', 'txt'])
             self.assertEqual(conn.columns('x" where 1=0; drop table "y'), ())
         finally:
             conn.close()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

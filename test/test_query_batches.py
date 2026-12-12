@@ -24,72 +24,72 @@ class QueryBatchesTests(unittest.TestCase):
             "select i as num, 'x' || i as txt from generate_series(1, 2500) i",
             batch_size=1000,
         )
-        self.assertEqual([i["name"] for i in items], ["num", "txt"])
+        self.assertEqual([i['name'] for i in items], ['num', 'txt'])
         sizes = []
         rows = []
         for batch in batches:
             sizes.append(len(batch))
             rows.extend(batch)
         self.assertEqual(sizes, [1000, 1000, 500])
-        self.assertEqual(rows[0], (1, "x1"))
-        self.assertEqual(rows[-1], (2500, "x2500"))
+        self.assertEqual(rows[0], (1, 'x1'))
+        self.assertEqual(rows[-1], (2500, 'x2500'))
 
     def test_exact_multiple(self):
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 2000) i", batch_size=1000
+            'select i from generate_series(1, 2000) i', batch_size=1000
         )
         self.assertEqual([len(b) for b in batches], [1000, 1000])
 
     def test_empty(self):
-        items, batches = self.db.query_batches("select 1 as one where false")
-        self.assertEqual([i["name"] for i in items], ["one"])
+        items, batches = self.db.query_batches('select 1 as one where false')
+        self.assertEqual([i['name'] for i in items], ['one'])
         self.assertEqual(list(batches), [[]])
 
     def test_query_data(self):
         items, batches = self.db.query_batches(
-            "select %s::int as val", query_data=(5,)
+            'select %s::int as val', query_data=(5,)
         )
         self.assertEqual(list(batches), [[(5,)]])
 
     def test_other_queries_between_batches(self):
         # Lookups while consuming must work in the same transaction
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 30) i", batch_size=10
+            'select i from generate_series(1, 30) i', batch_size=10
         )
         count = 0
         for batch in batches:
-            items2, res = self.db.query("select 1 as one")
+            items2, res = self.db.query('select 1 as one')
             self.assertEqual(res, [(1,)])
             count += len(batch)
         self.assertEqual(count, 30)
 
     def test_error_taints(self):
         with self.assertRaises(psycopg2.Error):
-            self.db.query_batches("select * from table_does_not_exist")
+            self.db.query_batches('select * from table_does_not_exist')
         with self.assertRaises(ValueError):
-            self.db.query_batches("select 1")
+            self.db.query_batches('select 1')
 
     def test_early_close(self):
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 100) i", batch_size=10
+            'select i from generate_series(1, 100) i', batch_size=10
         )
         next(batches)
         batches.close()
         # Connection is still usable
-        self.assertEqual(self.db.query("select 2")[1], [(2,)])
+        self.assertEqual(self.db.query('select 2')[1], [(2,)])
 
     def test_refuses_autocommit(self):
         db = DB(testconfig.dsn, tilevel=2, typecasts={}, autocommit=True)
         db.open()
         try:
             with self.assertRaises(ValueError):
-                db.query_batches("select 1")
+                db.query_batches('select 1')
         finally:
             db.close()
 
     def test_refuses_multiple_statements(self):
         with self.assertRaises(ValueError):
-            self.db.query_batches("select 1\0select 2")
+            self.db.query_batches('select 1\0select 2')
 
     def test_usable_from_restricted_code(self):
         # Restricted code validates every item that is yielded by an
@@ -98,7 +98,7 @@ class QueryBatchesTests(unittest.TestCase):
         from AccessControl.ZopeGuards import guarded_iter
 
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 25) i", batch_size=10
+            'select i from generate_series(1, 25) i', batch_size=10
         )
         sizes = [len(batch) for batch in guarded_iter(batches)]
         self.assertEqual(sizes, [10, 10, 5])
@@ -109,24 +109,24 @@ class QueryBatchesTests(unittest.TestCase):
         from Products.PythonScripts.PythonScript import PythonScript
 
         body = (
-            "names, bs = result\n"
+            'names, bs = result\n'
             "sections = [{'batches': bs}]\n"
-            "return list(\n"
-            "    len(batch)\n"
-            "    for section in sections\n"
+            'return list(\n'
+            '    len(batch)\n'
+            '    for section in sections\n'
             "    for idx, batch in enumerate(section['batches'])\n"
-            ")\n"
+            ')\n'
         )
-        script = PythonScript("test")
-        script.ZPythonScript_edit("result", body)
+        script = PythonScript('test')
+        script.ZPythonScript_edit('result', body)
         result = self.db.query_batches(
-            "select i from generate_series(1, 25) i", batch_size=10
+            'select i from generate_series(1, 25) i', batch_size=10
         )
         bindings = {
-            "context": None,
-            "container": None,
-            "script": script,
-            "traverse_subpath": [],
+            'context': None,
+            'container': None,
+            'script': script,
+            'traverse_subpath': [],
         }
         self.assertEqual(script._exec(bindings, (result,), {}), [10, 10, 5])
 
@@ -143,26 +143,26 @@ class QueryBatchesTests(unittest.TestCase):
 
         app = Application()
         app._setObject(
-            "dbconn",
-            Connection("dbconn", "", testconfig.dsn, True, check=False),
+            'dbconn',
+            Connection('dbconn', '', testconfig.dsn, True, check=False),
         )
-        script = PythonScript("test")
+        script = PythonScript('test')
         script.ZPythonScript_edit(
-            "",
+            '',
             (
-                "names, batches = context.dbconn.query_batches(\n"
+                'names, batches = context.dbconn.query_batches(\n'
                 "    'select 1', batch_size=10)\n"
-                "return [len(batch) for batch in batches]\n"
+                'return [len(batch) for batch in batches]\n'
             ),
         )
         bindings = {
-            "context": app,
-            "container": None,
-            "script": script,
-            "traverse_subpath": [],
+            'context': app,
+            'container': None,
+            'script': script,
+            'traverse_subpath': [],
         }
         try:
-            manager = UnrestrictedUser("m", "", ["Manager"], [])
+            manager = UnrestrictedUser('m', '', ['Manager'], [])
             newSecurityManager(None, manager)
             self.assertEqual(script._exec(bindings, (), {}), [1])
             newSecurityManager(None, nobody)
@@ -174,7 +174,7 @@ class QueryBatchesTests(unittest.TestCase):
     def test_check_before_query_and_each_batch(self):
         calls = []
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 25) i",
+            'select i from generate_series(1, 25) i',
             batch_size=10,
             check=lambda: calls.append(1),
         )
@@ -189,10 +189,10 @@ class QueryBatchesTests(unittest.TestCase):
         def check():
             calls.append(1)
             if len(calls) > 2:
-                raise AssertionError("Connection closed by client")
+                raise AssertionError('Connection closed by client')
 
         items, batches = self.db.query_batches(
-            "select i from generate_series(1, 100) i",
+            'select i from generate_series(1, 100) i',
             batch_size=10,
             check=check,
         )
@@ -201,14 +201,14 @@ class QueryBatchesTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             next(batches)
         # The cursor is closed, the connection is still usable
-        self.assertEqual(self.db.query("select 2")[1], [(2,)])
+        self.assertEqual(self.db.query('select 2')[1], [(2,)])
 
     def test_check_before_query(self):
         def check():
-            raise AssertionError("Connection closed by client")
+            raise AssertionError('Connection closed by client')
 
         with self.assertRaises(AssertionError):
-            self.db.query_batches("select 1", check=check)
+            self.db.query_batches('select 1', check=check)
 
     def _connection(self, request):
         from OFS.Application import Application
@@ -216,8 +216,8 @@ class QueryBatchesTests(unittest.TestCase):
         app = Application()
         app.REQUEST = request
         app._setObject(
-            "dbconn",
-            Connection("dbconn", "", testconfig.dsn, True, check=False),
+            'dbconn',
+            Connection('dbconn', '', testconfig.dsn, True, check=False),
         )
         return app.dbconn
 
@@ -228,7 +228,7 @@ class QueryBatchesTests(unittest.TestCase):
 
         conn = self._connection(Request())
         with self.assertRaises(AssertionError):
-            conn.query_batches("select 1")
+            conn.query_batches('select 1')
 
     def test_connection_client_connected(self):
         class Request(dict):
@@ -238,7 +238,7 @@ class QueryBatchesTests(unittest.TestCase):
         # Without the method, e.g. outside of a request, nothing is checked
         for request in (Request(), {}):
             conn = self._connection(request)
-            items, batches = conn.query_batches("select 1")
+            items, batches = conn.query_batches('select 1')
             self.assertEqual(list(batches), [[(1,)]])
 
     def test_connection_url_comment(self):
@@ -247,23 +247,23 @@ class QueryBatchesTests(unittest.TestCase):
                 self.query = query
                 return [], iter([[]])
 
-        conn = self._connection({"URL": "http://host/a%20b\nc"})
+        conn = self._connection({'URL': 'http://host/a%20b\nc'})
         conn._v_database_connection = recorder = Recorder()
-        conn.query_batches("select 1")
+        conn.query_batches('select 1')
         self.assertEqual(
-            recorder.query, "-- URL: http://host/a%20b c\nselect 1"
+            recorder.query, '-- URL: http://host/a%20b c\nselect 1'
         )
         # With parameters, the percent signs have to be escaped
-        conn.query_batches("select %s", query_data=(5,))
+        conn.query_batches('select %s', query_data=(5,))
         self.assertEqual(
-            recorder.query, "-- URL: http://host/a%%20b c\nselect %s"
+            recorder.query, '-- URL: http://host/a%%20b c\nselect %s'
         )
 
     def test_connection_url_comment_executes(self):
-        conn = self._connection({"URL": "http://host/a%20b"})
-        items, batches = conn.query_batches("select %s::int", query_data=(5,))
+        conn = self._connection({'URL': 'http://host/a%20b'})
+        items, batches = conn.query_batches('select %s::int', query_data=(5,))
         self.assertEqual(list(batches), [[(5,)]])
-        items, batches = conn.query_batches("select 1")
+        items, batches = conn.query_batches('select 1')
         self.assertEqual(list(batches), [[(1,)]])
 
     def test_not_publishable(self):
@@ -271,5 +271,5 @@ class QueryBatchesTests(unittest.TestCase):
         self.assertFalse(Connection.query_batches.__doc__)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

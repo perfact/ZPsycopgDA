@@ -29,16 +29,16 @@ class DaThreadingTests(unittest.TestCase):
         def assert_casts(conn, name):
             connection = conn.getcursor().connection
             if connection.string_types != {1114: ZDATETIME, 1184: ZDATETIME}:
-                failures.append(f"{name} fail ({connection.string_types})")
+                failures.append(f'{name} fail ({connection.string_types})')
 
         def test_connect(name):
             assert_casts(conn1, name)
 
         conn1 = DA_connect()
         try:
-            t1 = threading.Thread(target=test_connect, args=("t1",))
+            t1 = threading.Thread(target=test_connect, args=('t1',))
             t1.start()
-            t2 = threading.Thread(target=test_connect, args=("t2",))
+            t2 = threading.Thread(target=test_connect, args=('t2',))
             t2.start()
             t1.join()
             t2.join()
@@ -48,5 +48,5 @@ class DaThreadingTests(unittest.TestCase):
             conn1.close()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

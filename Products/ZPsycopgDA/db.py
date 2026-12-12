@@ -35,7 +35,7 @@ from ZODB.POSException import ConflictError
 RetryError = ConflictError
 RetryDelayError = ConflictError
 
-LOG = getLogger("ZPsycopgDA.db")
+LOG = getLogger('ZPsycopgDA.db')
 
 
 def get_thread_id():
@@ -74,22 +74,22 @@ class CustomConnectionPool(ThreadedConnectionPool):
         isolation levels, read-only mode, and encoding settings."""
         # Only use the 'dsn' keyword argument
         LOG.debug(
-            "Making a new connection to PostgreSQL "
-            f"for pool {repr(self)}, key {repr(key)}"
+            'Making a new connection to PostgreSQL '
+            f'for pool {repr(self)}, key {repr(key)}'
         )
         args = self._kwargs
-        conn = psycopg2.connect(dsn=args["dsn"])
+        conn = psycopg2.connect(dsn=args['dsn'])
 
         # Patch JJ 2016-05-05: This is the moment to set the correct
         # transaction isolation level, encoding, and types.
         conn.set_session(
-            isolation_level=int(args["tilevel"]),
-            readonly=bool(args["readonlymode"]),
+            isolation_level=int(args['tilevel']),
+            readonly=bool(args['readonlymode']),
         )
-        if "encoding" in args:
-            conn.set_client_encoding(args["encoding"])
-        if "typecasts" in args:
-            for tc in args["typecasts"]:
+        if 'encoding' in args:
+            conn.set_client_encoding(args['encoding'])
+        if 'typecasts' in args:
+            for tc in args['typecasts']:
                 register_type(tc, conn)
 
         # The following code is identical to the code in
@@ -129,17 +129,17 @@ class DB(TM, dbi_db.DB):
         dsn,
         tilevel,
         typecasts,
-        enc="utf-8",
+        enc='utf-8',
         autocommit=False,
         readonlymode=False,
-        physical_path="",
+        physical_path='',
         use_tpc=False,
     ):
         self.dsn = dsn
         self.tilevel = tilevel
         self.typecasts = typecasts
-        if enc is None or enc == "":
-            self.encoding = "utf-8"
+        if enc is None or enc == '':
+            self.encoding = 'utf-8'
         else:
             self.encoding = enc
         self.failures = 0
@@ -248,7 +248,7 @@ class DB(TM, dbi_db.DB):
         try:
             conn = self.getconn(False)
         except psycopg2.Error:
-            LOG.error("getconn() failed during abort.")
+            LOG.error('getconn() failed during abort.')
             return
 
         try:
@@ -264,7 +264,7 @@ class DB(TM, dbi_db.DB):
             else:
                 conn.rollback()
         except psycopg2.InterfaceError:
-            LOG.error("Rollback failed, just closing connection.")
+            LOG.error('Rollback failed, just closing connection.')
         if conn in self.tainted:
             self.tainted.remove(conn)
         self.putconn()
@@ -276,20 +276,20 @@ class DB(TM, dbi_db.DB):
         pass
 
     def sortKey(self):
-        return "1"
+        return '1'
 
     def make_mappings(self):
         """Generate the mappings used later by self.convert_description()."""
         self.type_mappings = {}
         for t, s in [
-            (INTEGER, "i"),
-            (LONGINTEGER, "i"),
-            (NUMBER, "n"),
-            (BOOLEAN, "n"),
-            (ROWID, "i"),
-            (DATETIME, "d"),
-            (DATE, "d"),
-            (TIME, "d"),
+            (INTEGER, 'i'),
+            (LONGINTEGER, 'i'),
+            (NUMBER, 'n'),
+            (BOOLEAN, 'n'),
+            (ROWID, 'i'),
+            (DATETIME, 'd'),
+            (DATE, 'd'),
+            (TIME, 'd'),
         ]:
             for v in t.values:
                 self.type_mappings[v] = (t, s)
@@ -298,22 +298,22 @@ class DB(TM, dbi_db.DB):
         """Convert DBAPI-2.0 description field to Zope format."""
         items = []
         for name, typ, width, _ds, p, scale, null_ok in desc:
-            m = self.type_mappings.get(typ, (STRING, "s"))
+            m = self.type_mappings.get(typ, (STRING, 's'))
             items.append(
                 {
-                    "name": name,
-                    "type": use_psycopg_types and m[0] or m[1],
-                    "width": width,
-                    "precision": p,
-                    "scale": scale,
-                    "null": null_ok,
+                    'name': name,
+                    'type': use_psycopg_types and m[0] or m[1],
+                    'width': width,
+                    'precision': p,
+                    'scale': scale,
+                    'null': null_ok,
                 }
             )
         return items
 
     # tables and rows
 
-    def tables(self, rdb=0, _care=("TABLE", "VIEW")):
+    def tables(self, rdb=0, _care=('TABLE', 'VIEW')):
         self._register()
         c = self.getcursor()
         c.execute(
@@ -329,7 +329,7 @@ class DB(TM, dbi_db.DB):
         res = []
         for name, typ in c.fetchall():
             if typ in _care:
-                res.append({"TABLE_NAME": name, "TABLE_TYPE": typ})
+                res.append({'TABLE_NAME': name, 'TABLE_TYPE': typ})
         self.putconn()
         return res
 
@@ -338,7 +338,7 @@ class DB(TM, dbi_db.DB):
         c = self.getcursor()
         try:
             c.execute(
-                sql.SQL("SELECT * FROM {} WHERE 1=0").format(
+                sql.SQL('SELECT * FROM {} WHERE 1=0').format(
                     sql.Identifier(table_name)
                 )
             )
@@ -367,14 +367,14 @@ class DB(TM, dbi_db.DB):
         """
         (name, value) = DB.split_error(error)
         return name in (
-            "AdminShutdown",
-            "OperationalError",
-            "InterfaceError",
+            'AdminShutdown',
+            'OperationalError',
+            'InterfaceError',
         ) and (
-            "SSL SYSCALL error" in value
-            or "server closed the connection" in value
-            or "terminating connection due to administrator command" in value
-            or "connection already closed" in value
+            'SSL SYSCALL error' in value
+            or 'server closed the connection' in value
+            or 'terminating connection due to administrator command' in value
+            or 'connection already closed' in value
         )
 
     @staticmethod
@@ -385,16 +385,16 @@ class DB(TM, dbi_db.DB):
         """
         (name, value) = DB.split_error(error)
         return (
-            name == "OperationalError"
+            name == 'OperationalError'
             and (
-                "could not connect to server" in value
-                or "the database system is shutting down" in value
-                or "the database system is starting up" in value
-                or "SSL connection has been closed unexpectedly" in value
+                'could not connect to server' in value
+                or 'the database system is shutting down' in value
+                or 'the database system is starting up' in value
+                or 'SSL connection has been closed unexpectedly' in value
             )
         ) or (
-            name == "NotSupportedError"
-            and ("cannot set transaction read-write mode" in value)
+            name == 'NotSupportedError'
+            and ('cannot set transaction read-write mode' in value)
         )
 
     @staticmethod
@@ -404,8 +404,8 @@ class DB(TM, dbi_db.DB):
         """
         (name, value) = DB.split_error(error)
         return (
-            name in ("TransactionRollbackError", "SerializationFailure")
-            and "could not serialize" in value
+            name in ('TransactionRollbackError', 'SerializationFailure')
+            and 'could not serialize' in value
         )
 
     @staticmethod
@@ -417,7 +417,7 @@ class DB(TM, dbi_db.DB):
         So far, only Deadlock errors fall in this category.
         """
         (name, value) = DB.split_error(error)
-        if name == "DeadlockDetected":
+        if name == 'DeadlockDetected':
             return True
         return False
 
@@ -434,7 +434,7 @@ class DB(TM, dbi_db.DB):
 
         if connection_error or server_error:
             name, value = self.split_error(error)
-            LOG.exception(f"Error on connection. Closing. ({name}, {value})")
+            LOG.exception(f'Error on connection. Closing. ({name}, {value})')
             self.getconn().close()
 
         if connection_error:
@@ -460,8 +460,8 @@ class DB(TM, dbi_db.DB):
                     conn not in self.in_transaction
                 ) and self.is_connection_error(err):
                     LOG.warning(
-                        "Connection error on first query in transaction, "
-                        "reconnecting."
+                        'Connection error on first query in transaction, '
+                        'reconnecting.'
                     )
                     self.putconn(close=True)
                     continue
@@ -472,7 +472,7 @@ class DB(TM, dbi_db.DB):
         self._abort()
 
         # Taint this transaction
-        LOG.warning(f"query() tainting: {conn} in {self.tainted}")
+        LOG.warning(f'query() tainting: {conn} in {self.tainted}')
         if conn not in self.tainted:
             self.tainted.append(conn)
         raise error
@@ -480,7 +480,7 @@ class DB(TM, dbi_db.DB):
     def query_inner(self, query_string, max_rows=None, query_data=None):
         conn = self.getconn()
         if conn in self.tainted:
-            raise ValueError("Query attempted on tainted transaction.")
+            raise ValueError('Query attempted on tainted transaction.')
 
         desc = ()
         res = []
@@ -488,7 +488,7 @@ class DB(TM, dbi_db.DB):
 
         c = self.getcursor()
 
-        for qs in [x for x in query_string.split("\0") if x]:
+        for qs in [x for x in query_string.split('\0') if x]:
             # LOG.info("Trying to execute statement %s" % qs)
             if query_data:
                 c.execute(qs, query_data)
@@ -503,7 +503,7 @@ class DB(TM, dbi_db.DB):
                 nselects += 1
                 if c.description != desc and nselects > 1:
                     raise psycopg2.ProgrammingError(
-                        "multiple selects in single query not allowed"
+                        'multiple selects in single query not allowed'
                     )
                 if max_rows:
                     res = c.fetchmany(max_rows)
@@ -519,9 +519,9 @@ class DB(TM, dbi_db.DB):
                             overshoot_result = None
                         if overshoot_result:
                             raise AssertionError(
-                                "This query has returned more than "
-                                "max_rows results. Please raise "
-                                "max_rows or limit in SQL."
+                                'This query has returned more than '
+                                'max_rows results. Please raise '
+                                'max_rows or limit in SQL.'
                             )
 
                 else:
@@ -555,11 +555,11 @@ class DB(TM, dbi_db.DB):
         """
         if self.autocommit:
             raise ValueError(
-                "query_batches needs a connection without autocommit."
+                'query_batches needs a connection without autocommit.'
             )
-        statements = [x for x in query_string.split("\0") if x]
+        statements = [x for x in query_string.split('\0') if x]
         if len(statements) != 1:
-            raise ValueError("query_batches needs exactly one statement.")
+            raise ValueError('query_batches needs exactly one statement.')
 
         if check is not None:
             check()
@@ -568,11 +568,11 @@ class DB(TM, dbi_db.DB):
         self.calls = self.calls + 1
         conn = self.getconn()
         if conn in self.tainted:
-            raise ValueError("Query attempted on tainted transaction.")
+            raise ValueError('Query attempted on tainted transaction.')
 
         cursor = None
         try:
-            cursor = conn.cursor(name="zpsycopgda_" + uuid.uuid4().hex)
+            cursor = conn.cursor(name='zpsycopgda_' + uuid.uuid4().hex)
             if query_data:
                 cursor.execute(statements[0], query_data)
             else:
@@ -625,6 +625,6 @@ class DB(TM, dbi_db.DB):
         """Common handling of an error during a query, see query()."""
         self.handle_retry(error)
         self._abort()
-        LOG.warning(f"query() tainting: {conn} in {self.tainted}")
+        LOG.warning(f'query() tainting: {conn} in {self.tainted}')
         if conn not in self.tainted:
             self.tainted.append(conn)

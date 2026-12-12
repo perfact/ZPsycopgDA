@@ -11,3 +11,6 @@ select = [
     "UP",  # pyupgrade, finds leftovers of Python 2 and old Python 3 idioms
     "B",   # bugbear
 ]
+
+[format]
+quote-style = "single"

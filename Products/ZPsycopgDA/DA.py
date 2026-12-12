@@ -46,7 +46,7 @@ DEFAULT_TILEVEL = psycopg2.extensions.ISOLATION_LEVEL_REPEATABLE_READ
 
 # add a new connection to a folder
 
-manage_addZPsycopgConnectionForm = HTMLFile("dtml/add", globals())
+manage_addZPsycopgConnectionForm = HTMLFile('dtml/add', globals())
 
 
 def manage_addZPsycopgConnection(
@@ -56,7 +56,7 @@ def manage_addZPsycopgConnection(
     connection_string,
     zdatetime=None,
     tilevel=DEFAULT_TILEVEL,
-    encoding="",
+    encoding='',
     check=None,
     autocommit=None,
     readonlymode=None,
@@ -93,11 +93,11 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
 
     _isAnSQLConnection = 1
 
-    id = "Psycopg2_database_connection"
-    database_type = "Psycopg2"
-    meta_type = title = "Z Psycopg 2 Database Connection"
-    icon = "misc_/conn"
-    zmi_icon = "fas fa-database text-info"
+    id = 'Psycopg2_database_connection'
+    database_type = 'Psycopg2'
+    meta_type = title = 'Z Psycopg 2 Database Connection'
+    icon = 'misc_/conn'
+    zmi_icon = 'fas fa-database text-info'
     zmi_show_add_dialog = True
 
     security = ClassSecurityInfo()
@@ -110,7 +110,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         zdatetime,
         check=None,
         tilevel=DEFAULT_TILEVEL,
-        encoding="UTF-8",
+        encoding='UTF-8',
         autocommit=False,
         readonlymode=False,
         use_tpc=False,
@@ -134,7 +134,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
     def factory(self):
         return DB
 
-    security.declareProtected(use_database_methods, "query_batches")
+    security.declareProtected(use_database_methods, 'query_batches')
 
     def query_batches(self, query_string, batch_size=1000, query_data=None):
         # Intentionally no docstring: This takes plain SQL, so it must never
@@ -143,22 +143,22 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         # in perfact-dbutils-zope4), stop if the client has disconnected,
         # and make the URL visible in the SQL log.
         check_closed = None
-        request = getattr(self, "REQUEST", None)
+        request = getattr(self, 'REQUEST', None)
         if request is not None:
             # Added to HTTPRequest by a patch in perfact-dbutils-zope4, asks
             # waitress if the client is still there
-            check_closed = getattr(request, "check_client_disconnected", None)
+            check_closed = getattr(request, 'check_client_disconnected', None)
 
         def check():
             if callable(check_closed) and check_closed():
-                raise AssertionError("Connection closed by client")
+                raise AssertionError('Connection closed by client')
 
-        url = request.get("URL") if request is not None else None
+        url = request.get('URL') if request is not None else None
         if url:
-            url = str(url).replace("\r", " ").replace("\n", " ")
+            url = str(url).replace('\r', ' ').replace('\n', ' ')
             if query_data:
-                url = url.replace("%", "%%")
-            query_string = f"-- URL: {url}\n{query_string}"
+                url = url.replace('%', '%%')
+            query_string = f'-- URL: {url}\n{query_string}'
 
         return self().query_batches(
             query_string, batch_size, query_data, check=check
@@ -173,7 +173,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         zdatetime,
         check=None,
         tilevel=DEFAULT_TILEVEL,
-        encoding="UTF-8",
+        encoding='UTF-8',
         autocommit=False,
         readonlymode=False,
         use_tpc=False,
@@ -192,7 +192,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         if check:
             self.connect(self.connection_string)
 
-    manage_properties = HTMLFile("dtml/edit", globals())
+    manage_properties = HTMLFile('dtml/edit', globals())
 
     def manage_edit(
         self,
@@ -201,7 +201,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         zdatetime=None,
         check=None,
         tilevel=DEFAULT_TILEVEL,
-        encoding="UTF-8",
+        encoding='UTF-8',
         autocommit=False,
         readonlymode=False,
         use_tpc=False,
@@ -222,7 +222,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             datetime_str=datetime_str,
         )
         if REQUEST is not None:
-            msg = "Connection edited."
+            msg = 'Connection edited.'
             return self.manage_main(self, REQUEST, manage_tabs_message=msg)
 
     def connect(self, s):
@@ -232,24 +232,24 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         # check psycopg version and raise exception if does not match
         check_psycopg_version(psycopg2.__version__)
 
-        self._v_connected = ""
+        self._v_connected = ''
         dbf = self.factory()
 
         # Safety catch for migrations from systems without autocommit
         # or readonly feature:
-        if not hasattr(self, "autocommit"):
+        if not hasattr(self, 'autocommit'):
             self.autocommit = False
-        if not hasattr(self, "readonlymode"):
+        if not hasattr(self, 'readonlymode'):
             self.readonlymode = False
-        if not hasattr(self, "use_tpc"):
+        if not hasattr(self, 'use_tpc'):
             self.use_tpc = False
 
         if len(self.getPhysicalPath()) == 1:
             # We do not have our physical path (yet)
             # But we need the path to uniquely identify the connection!
             # So, we raise a really ugly error here.
-            raise AssertionError("No physical path available yet")
-        physical_path = "/".join(self.getPhysicalPath())
+            raise AssertionError('No physical path available yet')
+        physical_path = '/'.join(self.getPhysicalPath())
 
         # TODO: let the psycopg exception propagate, or not?
         self._v_database_connection = dbf(
@@ -269,7 +269,7 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
 
     def get_type_casts(self):
         # note that in both cases order *is* important
-        if getattr(self, "datetime_str", False):
+        if getattr(self, 'datetime_str', False):
             return STRDATETIME, STRDATE, STRTIME, STRINTERVAL
         if self.zdatetime:
             return ZDATETIME, ZDATE, ZTIME, ZINTERVAL
@@ -291,8 +291,8 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         return self._v_database_connection.table_info()
 
     def __getitem__(self, name):
-        if name == "tableNamed":
-            if not hasattr(self, "_v_tables"):
+        if name == 'tableNamed':
+            if not hasattr(self, '_v_tables'):
                 self.tpValues()
             return self._v_tables.__of__(self)
         raise KeyError(name)
@@ -302,13 +302,13 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         conn = self._v_database_connection
         for d in conn.tables(rdb=0):
             with contextlib.suppress(KeyError):
-                name = d["TABLE_NAME"]
+                name = d['TABLE_NAME']
                 b = TableBrowser()
                 b.__name__ = name
                 b._d = d
                 b._c = conn
                 with contextlib.suppress(KeyError):
-                    b.icon = table_icons[d["TABLE_TYPE"]]
+                    b.icon = table_icons[d['TABLE_TYPE']]
                 res.append(b)
         return res
 
@@ -321,18 +321,18 @@ def check_psycopg_version(version):
     Check that the psycopg version used is compatible with the zope adpter.
     """
     try:
-        m = re.match(r"\d+\.\d+(\.\d+)?", version.split(" ")[0])
-        tver = tuple(map(int, m.group().split(".")))
+        m = re.match(r'\d+\.\d+(\.\d+)?', version.split(' ')[0])
+        tver = tuple(map(int, m.group().split('.')))
     except Exception:
         raise ImportError(
-            f"failed to parse psycopg version {version}"
+            f'failed to parse psycopg version {version}'
         ) from None
 
     if tver < (2, 4):
-        raise ImportError(f"psycopg version {version} is too old")
+        raise ImportError(f'psycopg version {version} is too old')
 
     if tver in ((2, 4, 2), (2, 4, 3)):
-        raise ImportError(f"psycopg version {version} is known to be buggy")
+        raise ImportError(f'psycopg version {version} is known to be buggy')
 
 
 # database connection registration data
@@ -341,42 +341,42 @@ classes = (Connection,)
 
 meta_types = (
     {
-        "name": "Z Psycopg 2 Database Connection",
-        "action": "manage_addZPsycopgConnectionForm",
+        'name': 'Z Psycopg 2 Database Connection',
+        'action': 'manage_addZPsycopgConnectionForm',
     },
 )
 
 folder_methods = {
-    "manage_addZPsycopgConnection": manage_addZPsycopgConnection,
-    "manage_addZPsycopgConnectionForm": manage_addZPsycopgConnectionForm,
+    'manage_addZPsycopgConnection': manage_addZPsycopgConnection,
+    'manage_addZPsycopgConnectionForm': manage_addZPsycopgConnectionForm,
 }
 
 __ac_permissions__ = (
     (
-        "Add Z Psycopg Database Connections",
-        ("manage_addZPsycopgConnectionForm", "manage_addZPsycopgConnection"),
+        'Add Z Psycopg Database Connections',
+        ('manage_addZPsycopgConnectionForm', 'manage_addZPsycopgConnection'),
     ),
 )
 
 # add icons
 
-misc_ = {"conn": ImageFile("icons/DBAdapterFolder_icon.gif", globals())}
+misc_ = {'conn': ImageFile('icons/DBAdapterFolder_icon.gif', globals())}
 
 for icon in (
-    "table",
-    "view",
-    "stable",
-    "what",
-    "field",
-    "text",
-    "bin",
-    "int",
-    "float",
-    "date",
-    "time",
-    "datetime",
+    'table',
+    'view',
+    'stable',
+    'what',
+    'field',
+    'text',
+    'bin',
+    'int',
+    'float',
+    'date',
+    'time',
+    'datetime',
 ):
-    misc_[icon] = ImageFile(f"icons/{icon}.gif", globals())
+    misc_[icon] = ImageFile(f'icons/{icon}.gif', globals())
 
 
 # zope-specific psycopg typecasters
@@ -385,7 +385,7 @@ for icon in (
 # convert an ISO timestamp string from postgres to a Zope DateTime object
 def _cast_DateTime(iso, curs):
     if iso:
-        if iso in ["-infinity", "infinity"]:
+        if iso in ['-infinity', 'infinity']:
             return iso
         else:
             return DateTime(iso)
@@ -394,7 +394,7 @@ def _cast_DateTime(iso, curs):
 # convert an ISO date string from postgres to a Zope DateTime object
 def _cast_Date(iso, curs):
     if iso:
-        if iso in ["-infinity", "infinity"]:
+        if iso in ['-infinity', 'infinity']:
             return iso
         else:
             return DateTime(iso)
@@ -405,14 +405,14 @@ def _cast_Date(iso, curs):
 # that it has the same DST settings.
 def _cast_Time(iso, curs):
     if iso:
-        if iso in ["-infinity", "infinity"]:
+        if iso in ['-infinity', 'infinity']:
             return iso
         else:
             return DateTime(
                 time.strftime(
-                    "%Y-%m-%d %H:%M:%S",
+                    '%Y-%m-%d %H:%M:%S',
                     time.localtime(time.time())[:3]
-                    + time.strptime(iso[:8], "%H:%M:%S")[3:],
+                    + time.strptime(iso[:8], '%H:%M:%S')[3:],
                 )
             )
 
@@ -427,15 +427,15 @@ def _cast_Str(iso, curs):
     return iso
 
 
-ZDATETIME = new_type((1184, 1114), "ZDATETIME", _cast_DateTime)
-ZINTERVAL = new_type((1186,), "ZINTERVAL", _cast_Interval)
-ZDATE = new_type((1082,), "ZDATE", _cast_Date)
-ZTIME = new_type((1083, 1266), "ZTIME", _cast_Time)
+ZDATETIME = new_type((1184, 1114), 'ZDATETIME', _cast_DateTime)
+ZINTERVAL = new_type((1186,), 'ZINTERVAL', _cast_Interval)
+ZDATE = new_type((1082,), 'ZDATE', _cast_Date)
+ZTIME = new_type((1083, 1266), 'ZTIME', _cast_Time)
 
-STRDATETIME = new_type((1184, 1114), "STRDATETIME", _cast_Str)
-STRINTERVAL = new_type((1186,), "ZINTERVAL", _cast_Str)
-STRDATE = new_type((1082,), "STRDATE", _cast_Str)
-STRTIME = new_type((1083, 1266), "STRTIME", _cast_Str)
+STRDATETIME = new_type((1184, 1114), 'STRDATETIME', _cast_Str)
+STRINTERVAL = new_type((1186,), 'ZINTERVAL', _cast_Str)
+STRDATE = new_type((1082,), 'STRDATE', _cast_Str)
+STRTIME = new_type((1083, 1266), 'STRTIME', _cast_Str)
 
 
 # table browsing helpers
@@ -467,10 +467,10 @@ class values:
 
 
 class TableBrowser(Browser, Acquisition.Implicit):
-    icon = "what"
-    Description = check = ""
-    info = HTMLFile("table_info", globals())
-    menu = HTMLFile("table_menu", globals())
+    icon = 'what'
+    Description = check = ''
+    info = HTMLFile('table_info', globals())
+    menu = HTMLFile('table_menu', globals())
 
     def tpValues(self):
         v = values()
@@ -484,7 +484,7 @@ class TableBrowser(Browser, Acquisition.Implicit):
             b = ColumnBrowser()
             b._d = d
             try:
-                b.icon = field_icons[d["Type"]]
+                b.icon = field_icons[d['Type']]
             except AttributeError:
                 pass
             b.TABLE_NAME = tname
@@ -492,25 +492,25 @@ class TableBrowser(Browser, Acquisition.Implicit):
         return r
 
     def tpId(self):
-        return self._d["TABLE_NAME"]
+        return self._d['TABLE_NAME']
 
     def tpURL(self):
-        return "Table/{}".format(self._d["TABLE_NAME"])
+        return 'Table/{}'.format(self._d['TABLE_NAME'])
 
     def Name(self):
-        return self._d["TABLE_NAME"]
+        return self._d['TABLE_NAME']
 
     def Type(self):
-        return self._d["TABLE_TYPE"]
+        return self._d['TABLE_TYPE']
 
-    manage_designInput = HTMLFile("designInput", globals())
+    manage_designInput = HTMLFile('designInput', globals())
 
     @staticmethod
     def vartype(inVar):
         "Get a type name for a variable suitable for use with dtml-sqlvar"
         outVar = type(inVar)
-        if outVar == "str":
-            outVar = "string"
+        if outVar == 'str':
+            outVar = 'string'
         return outVar
 
     def manage_buildInput(self, id, source, default, REQUEST=None):
@@ -521,20 +521,20 @@ class TableBrowser(Browser, Acquisition.Implicit):
         columns = self._columns
         for i in range(len(source)):
             s = source[i]
-            if s == "Null":
+            if s == 'Null':
                 continue
             c = columns[i]
             d = default[i]
-            t = c["Type"]
-            n = c["Name"]
+            t = c['Type']
+            n = c['Name']
             names.append(n)
-            if s == "Argument":
+            if s == 'Argument':
                 values.append(f"<dtml-sqlvar {n} type={self.vartype(t)}>'")
-                a = f"{n}{self.vartype(t).title()}"
+                a = f'{n}{self.vartype(t).title()}'
                 if d:
-                    a = f"{a}={d}"
+                    a = f'{a}={d}'
                 args.append(a)
-            elif s == "Property":
+            elif s == 'Property':
                 values.append(f"<dtml-sqlvar {n} type={self.vartype(t)}>'")
             else:
                 if isinstance(t, str):
@@ -544,44 +544,44 @@ class TableBrowser(Browser, Acquisition.Implicit):
                 elif d:
                     values.append(str(d))
                 else:
-                    raise ValueError(f"no default was given for <em>{n}</em>")
+                    raise ValueError(f'no default was given for <em>{n}</em>')
 
 
 class ColumnBrowser(Browser):
-    icon = "field"
+    icon = 'field'
 
     def check(self):
         return '\t<input type=checkbox name="{}.{}">'.format(
             self.TABLE_NAME,
-            self._d["Name"],
+            self._d['Name'],
         )
 
     def tpId(self):
-        return self._d["Name"]
+        return self._d['Name']
 
     def tpURL(self):
-        return "Column/{}".format(self._d["Name"])
+        return 'Column/{}'.format(self._d['Name'])
 
     def Description(self):
         d = self._d
-        if d["Scale"]:
-            return " {Type}({Precision},{Scale}) {Nullable}".format(**d)
+        if d['Scale']:
+            return ' {Type}({Precision},{Scale}) {Nullable}'.format(**d)
         else:
-            return " {Type}({Precision}) {Nullable}".format(**d)
+            return ' {Type}({Precision}) {Nullable}'.format(**d)
 
 
 table_icons = {
-    "TABLE": "table",
-    "VIEW": "view",
-    "SYSTEM_TABLE": "stable",
+    'TABLE': 'table',
+    'VIEW': 'view',
+    'SYSTEM_TABLE': 'stable',
 }
 
 field_icons = {
-    NUMBER.name: "i",
-    STRING.name: "text",
-    DATETIME.name: "date",
-    INTEGER.name: "int",
-    FLOAT.name: "float",
-    BOOLEAN.name: "bin",
-    ROWID.name: "int",
+    NUMBER.name: 'i',
+    STRING.name: 'text',
+    DATETIME.name: 'date',
+    INTEGER.name: 'int',
+    FLOAT.name: 'float',
+    BOOLEAN.name: 'bin',
+    ROWID.name: 'int',
 }
