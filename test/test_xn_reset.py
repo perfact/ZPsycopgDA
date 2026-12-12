@@ -28,5 +28,21 @@ class TransactionResetTests(unittest.TestCase):
             conn.close()
 
 
+class ColumnsTests(unittest.TestCase):
+    def test_columns_quotes_table_name(self):
+        # A table name is quoted as an identifier and cannot inject SQL
+        conn = DB(testconfig.dsn, tilevel=2, typecasts={})
+        conn.open()
+        try:
+            cur = conn.getcursor()
+            cur.execute('create table "odd""name"(id integer, txt text)')
+            cur.close()
+            cols = conn.columns('odd"name')
+            self.assertEqual([c["name"] for c in cols], ["id", "txt"])
+            self.assertEqual(conn.columns('x" where 1=0; drop table "y'), ())
+        finally:
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()

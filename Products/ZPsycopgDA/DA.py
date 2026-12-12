@@ -12,6 +12,7 @@
 # FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 # License for more details.
 
+import contextlib
 import re
 import time
 
@@ -225,10 +226,8 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             return self.manage_main(self, REQUEST, manage_tabs_message=msg)
 
     def connect(self, s):
-        try:
+        with contextlib.suppress(Exception):
             self._v_database_connection.close()
-        except Exception:
-            pass
 
         # check psycopg version and raise exception if does not match
         check_psycopg_version(psycopg2.__version__)
@@ -302,19 +301,15 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
         res = []
         conn = self._v_database_connection
         for d in conn.tables(rdb=0):
-            try:
+            with contextlib.suppress(Exception):
                 name = d["TABLE_NAME"]
                 b = TableBrowser()
                 b.__name__ = name
                 b._d = d
                 b._c = conn
-                try:
+                with contextlib.suppress(Exception):
                     b.icon = table_icons[d["TABLE_TYPE"]]
-                except Exception:
-                    pass
                 res.append(b)
-            except Exception:
-                pass
         return res
 
 

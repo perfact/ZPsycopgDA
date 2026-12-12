@@ -17,7 +17,7 @@ import uuid
 from logging import getLogger
 
 import psycopg2
-from psycopg2 import DATETIME, NUMBER, ROWID, STRING
+from psycopg2 import DATETIME, NUMBER, ROWID, STRING, sql
 from psycopg2.extensions import (
     BOOLEAN,
     DATE,
@@ -337,7 +337,11 @@ class DB(TM, dbi_db.DB):
         self._register()
         c = self.getcursor()
         try:
-            c.execute(f'SELECT * FROM "{table_name}" WHERE 1=0')
+            c.execute(
+                sql.SQL("SELECT * FROM {} WHERE 1=0").format(
+                    sql.Identifier(table_name)
+                )
+            )
         except Exception:
             return ()
         self.putconn()
