@@ -5,3 +5,5 @@ ZPsycopgDA.egg-info/
 *.pyc
 *~
 
+*.egg-info
+.tox/

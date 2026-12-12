@@ -52,3 +52,13 @@ approximative. Please contact us if you want to improve them.
 
 - Another reason for errors like ``ModuleNotFoundError: No module named 'Shared.DC.ZRDB'``
   might be missing ``Products.ZSQLMethods``
+
+
+Running the tests
+-----------------
+
+The tests are run with ``tox`` (or ``make check``). They need the PostgreSQL
+server binaries, but no running server: ``pytest-postgresql`` starts a
+temporary one and creates a fresh database for every test. It finds ``pg_ctl``
+through ``pg_config`` or the ``PATH``. If that fails, pass the path to it:
+``tox -- --postgresql-exec=/usr/lib/postgresql/17/bin/pg_ctl``.

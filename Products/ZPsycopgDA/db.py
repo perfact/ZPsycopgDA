@@ -25,6 +25,7 @@ from psycopg2 import NUMBER, STRING, ROWID, DATETIME
 from psycopg2.pool import AbstractConnectionPool, ThreadedConnectionPool
 
 import threading
+import uuid
 
 try:
     from Zope2.App.startup import RetryError, RetryDelayError
@@ -46,6 +47,30 @@ LOG = getLogger('ZPsycopgDA.db')
 def get_thread_id():
     '''Global function to retrieve the current thread id.'''
     return threading.get_ident()
+
+
+class BatchIterator:
+    '''Iterator over the batches of rows returned by DB.query_batches.
+
+    Restricted code (Python Scripts) validates every item of an iterator it
+    loops over against the iterator itself. A plain generator has no security
+    information, so the batches would be rejected. The batches are plain
+    lists of rows, like the data of a query result, which restricted code may
+    access as well.
+    '''
+    __allow_access_to_unprotected_subobjects__ = 1
+
+    def __init__(self, batches):
+        self._batches = batches
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return next(self._batches)
+
+    def close(self):
+        self._batches.close()
 
 
 class CustomConnectionPool(ThreadedConnectionPool):
@@ -483,3 +508,98 @@ class DB(TM, dbi_db.DB):
 
         self.in_transaction.add(conn)
         return self.convert_description(desc), res
+
+    def query_batches(self, query_string, batch_size=1000, query_data=None,
+                      check=None):
+        '''Execute a single query using a server-side cursor, so that the
+        result never has to be held in memory completely.
+
+        Returns a tuple (items, batches). items is the description in the same
+        format as returned by query(). batches is an iterator over lists of at
+        most batch_size rows each. The first batch is fetched right away, so
+        errors in the query are raised here, and the description is known.
+        The iterator always yields at least one batch, which is empty if there
+        are no rows, and never yields an empty batch otherwise. It has to be
+        consumed (or closed) within the transaction, which must not
+        autocommit.
+
+        If check is given, it is called without arguments before the query is
+        executed and before each further batch is fetched. It is meant to
+        raise an exception to terminate, e.g. if the client has disconnected.
+        The cursor is closed in that case.
+        '''
+        if self.autocommit:
+            raise ValueError(
+                "query_batches needs a connection without autocommit."
+            )
+        statements = [x for x in query_string.split('\0') if x]
+        if len(statements) != 1:
+            raise ValueError("query_batches needs exactly one statement.")
+
+        if check is not None:
+            check()
+
+        self._register()
+        self.calls = self.calls + 1
+        conn = self.getconn()
+        if conn in self.tainted:
+            raise ValueError("Query attempted on tainted transaction.")
+
+        cursor = None
+        try:
+            cursor = conn.cursor(name='zpsycopgda_' + uuid.uuid4().hex)
+            if query_data:
+                cursor.execute(statements[0], query_data)
+            else:
+                cursor.execute(statements[0])
+            first = cursor.fetchmany(batch_size)
+            # The description of a named cursor is only available after the
+            # first fetch
+            items = self.convert_description(cursor.description)
+        except Exception as error:
+            try:
+                self._query_failed(conn, error)
+            finally:
+                self._close_cursor(cursor)
+            raise
+
+        self.failures = 0
+        self.in_transaction.add(conn)
+
+        def batches(batch):
+            try:
+                while True:
+                    yield batch
+                    if len(batch) < batch_size:
+                        break
+                    if check is not None:
+                        check()
+                    try:
+                        batch = cursor.fetchmany(batch_size)
+                    except Exception as error:
+                        self._query_failed(conn, error)
+                        raise
+                    if not batch:
+                        break
+            finally:
+                self._close_cursor(cursor)
+
+        return items, BatchIterator(batches(first))
+
+    @staticmethod
+    def _close_cursor(cursor):
+        '''Close a cursor, which may already be invalid after an abort.'''
+        if cursor is None:
+            return
+        try:
+            cursor.close()
+        except psycopg2.Error:
+            pass
+
+    def _query_failed(self, conn, error):
+        '''Common handling of an error during a query, see query().'''
+        self.handle_retry(error)
+        self._abort()
+        LOG.warning('query() tainting: {} in {}'.format(conn, self.tainted))
+        if conn not in self.tainted:
+            self.tainted.append(conn)

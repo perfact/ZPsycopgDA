@@ -21,6 +21,9 @@ import re
 
 import Acquisition
 import Shared.DC.ZRDB.Connection
+from AccessControl import ClassSecurityInfo
+from AccessControl.class_init import InitializeClass
+from AccessControl.Permissions import use_database_methods
 
 # Python2 backward compatibility
 try:
@@ -93,6 +96,8 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
     zmi_icon = 'fas fa-database text-info'
     zmi_show_add_dialog = True
 
+    security = ClassSecurityInfo()
+
     def __init__(
             self, id, title, connection_string,
             zdatetime, check=None, tilevel=DEFAULT_TILEVEL,
@@ -116,6 +121,35 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
 
     def factory(self):
         return DB
+
+    security.declareProtected(use_database_methods, 'query_batches')
+
+    def query_batches(self, query_string, batch_size=1000, query_data=None):
+        # Intentionally no docstring: This takes plain SQL, so it must never
+        # be publishable through the URL. See DB.query_batches.
+        # Like for Z SQL Methods (which do this in Shared.DC.ZRDB.DA, patched
+        # in perfact-dbutils-zope4), stop if the client has disconnected,
+        # and make the URL visible in the SQL log.
+        check_closed = None
+        request = getattr(self, 'REQUEST', None)
+        if request is not None:
+            # Added to HTTPRequest by a patch in perfact-dbutils-zope4, asks
+            # waitress if the client is still there
+            check_closed = getattr(request, 'check_client_disconnected', None)
+
+        def check():
+            if callable(check_closed) and check_closed():
+                raise AssertionError("Connection closed by client")
+
+        url = request.get('URL') if request is not None else None
+        if url:
+            url = str(url).replace('\r', ' ').replace('\n', ' ')
+            if query_data:
+                url = url.replace('%', '%%')
+            query_string = f'-- URL: {url}\n{query_string}'
+
+        return self().query_batches(
+            query_string, batch_size, query_data, check=check)
 
     # connection parameters editing
 
@@ -258,6 +292,9 @@ class Connection(Shared.DC.ZRDB.Connection.Connection):
             except:
                 pass
         return res
+
+
+InitializeClass(Connection)
 
 
 def check_psycopg_version(version):
